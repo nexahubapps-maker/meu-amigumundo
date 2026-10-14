@@ -14,21 +14,6 @@ interface AvisoDiario {
   imagemUrl: string;
 }
 
-// Leva a cliente até a seção do presente diário (fim da Home). Essa seção só aparece depois que
-// os dados carregam, então tenta algumas vezes antes de desistir.
-function irParaPresenteDiario() {
-  let tentativas = 0;
-  const tentar = () => {
-    const alvo = document.getElementById("receitas-gratuitas");
-    if (alvo) {
-      alvo.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    if (++tentativas < 15) setTimeout(tentar, 200);
-  };
-  tentar();
-}
-
 // Aviso diário da receita grátis. É um componente próprio (e não um toast da biblioteca) para
 // ter controle total do tamanho: os toasts medem a altura uma vez e cortavam o cartão embaixo.
 export const DailyReminderPopup = () => {
@@ -84,11 +69,6 @@ export const DailyReminderPopup = () => {
 
   if (!aviso) return null;
 
-  const resgatar = () => {
-    setAviso(null);
-    irParaPresenteDiario();
-  };
-
   return (
     <div
       className="fixed inset-x-0 top-3 z-[200] flex justify-center px-3 pointer-events-none"
@@ -128,7 +108,7 @@ export const DailyReminderPopup = () => {
         </div>
 
         <button
-          onClick={resgatar}
+          onClick={() => setAviso(null)}
           className="mt-3.5 w-full rounded-2xl bg-[#44FF00] text-[#171717] font-black text-sm uppercase tracking-wide py-3 active:scale-95 transition-transform"
         >
           Vou resgatar
