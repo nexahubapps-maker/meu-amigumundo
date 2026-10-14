@@ -1,5 +1,6 @@
 "use client";
 
+import { urlCapa, LARGURA_CAPA_MINI } from "@/utils/capas";
 import React, { useState } from "react";
 import { ShoppingBag, X, ArrowRight, Search } from "lucide-react";
 import { type SheetRecipe, getRecipesByIds } from "@/utils/sheets";
@@ -115,7 +116,7 @@ export const UnifiedCheckoutHub = ({
               onClick={() => onZoomImage?.(foundRecipe.imagem_url)}
             >
               <img
-                src={foundRecipe.imagem_url}
+                src={urlCapa(foundRecipe.imagem_url, LARGURA_CAPA_MINI)}
                 alt={foundRecipe.nome}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />

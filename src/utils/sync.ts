@@ -10,6 +10,7 @@ import {
   getReceitaGratuitaFromSheet,
   getLojaParceirosFromSheet
 } from "./googleSheetsSource";
+import { resolverCapasPendentes, semImagemCadastrada } from "./sheets";
 
 export interface SyncResult {
   table: string;
@@ -66,7 +67,27 @@ export async function syncGoogleSheetsToSupabase(): Promise<SyncResult[]> {
   // 2. Receitas
   try {
     const recipes = await getRecipesFromSheet();
-    const validRecipes = recipes.filter(r => r.id && r.nome);
+    let validRecipes = recipes.filter(r => r.id && r.nome);
+
+    // Receitas sem imagem na planilha ("-") usam como capa a 1ª página do PDF no Drive.
+    // Em vez de o app procurar isso a cada abertura, descobrimos aqui UMA vez e gravamos no banco.
+    // Qualquer falha nessa busca não impede a sincronização: a receita segue como estava.
+    try {
+      validRecipes = await resolverCapasPendentes(validRecipes);
+
+      // Se a busca no Drive falhou para alguma receita, mantém a capa que já estava no banco
+      // (evita apagar uma capa boa por causa de uma instabilidade passageira).
+      const { data: existentes } = await supabase.from("receitas").select("codigo, imagem_url");
+      const capaNoBanco = new Map<string, string>((existentes || []).map((r: any) => [r.codigo, r.imagem_url]));
+      validRecipes = validRecipes.map(r => {
+        const atual = capaNoBanco.get(r.id);
+        return semImagemCadastrada(r.imagem_url) && !semImagemCadastrada(atual)
+          ? { ...r, imagem_url: atual as string }
+          : r;
+      });
+    } catch (e) {
+      console.warn("Não foi possível resolver as capas das receitas agora; seguindo sem elas.", e);
+    }
 
     const data = validRecipes.map(r => ({
       codigo: r.id,

@@ -1,6 +1,7 @@
 "use client";
 
 import { supabase } from "@/lib/supabase";
+import { montarUrlCapa, LARGURA_CAPA_GRANDE } from "./capas";
 
 export interface SheetRecipe {
   id: string;
@@ -81,10 +82,9 @@ export const GOOGLE_DRIVE_FOLDER_ID = "1yrrZX5yqhLC8pi4phyOt8fxNzMiG1BoV";
 export const GOOGLE_DRIVE_RECEITAS_GRATUITAS_FOLDER_ID = "1gwkPEe6E74YxkDbrSRzoNfNpnjzztY8u";
 export const GOOGLE_DRIVE_API_KEY = "AIzaSyBJiL8IdTPi25jPZM0P6kl3dDUO8YHvVu4";
 
-let categoriaFolderCache: Record<string, string> | null = null;
+let categoriaFolderPromise: Promise<Record<string, string>> | null = null;
 
-async function getCategoriaFolderMap(): Promise<Record<string, string>> {
-  if (categoriaFolderCache) return categoriaFolderCache;
+async function buscarMapaDePastas(): Promise<Record<string, string>> {
   try {
     const url = `https://www.googleapis.com/drive/v3/files?q='${GOOGLE_DRIVE_FOLDER_ID}'+in+parents+and+mimeType='application/vnd.google-apps.folder'+and+trashed=false&fields=files(id,name)&key=${GOOGLE_DRIVE_API_KEY}&pageSize=100`;
     const res = await fetch(url);
@@ -98,12 +98,25 @@ async function getCategoriaFolderMap(): Promise<Record<string, string>> {
         map[code.toLowerCase()] = f.id;
       }
     });
-    categoriaFolderCache = map;
     return map;
   } catch (e) {
     console.warn("Erro ao mapear pastas de categoria no Drive:", e);
     return {};
   }
+}
+
+// Guarda a PROMESSA, e não só o resultado: antes, ao abrir uma lista com ~30 receitas sem capa,
+// cada uma via o cache vazio e fazia a sua própria consulta de pastas (~30 chamadas repetidas ao
+// Google). Agora todas compartilham a mesma consulta.
+function getCategoriaFolderMap(): Promise<Record<string, string>> {
+  if (!categoriaFolderPromise) {
+    categoriaFolderPromise = buscarMapaDePastas().then((map) => {
+      // Consulta que falhou (mapa vazio) não fica guardada, para tentar de novo depois.
+      if (Object.keys(map).length === 0) categoriaFolderPromise = null;
+      return map;
+    });
+  }
+  return categoriaFolderPromise;
 }
 
 async function getRecipeCoverFallback(codigo: string, categoria: string): Promise<string | null> {
@@ -117,7 +130,7 @@ async function getRecipeCoverFallback(codigo: string, categoria: string): Promis
     if (!res.ok) return null;
     const data = await res.json();
     if (data.files && data.files.length > 0) {
-      return `https://drive.google.com/thumbnail?id=${data.files[0].id}&sz=w800`;
+      return montarUrlCapa(data.files[0].id, LARGURA_CAPA_GRANDE);
     }
     return null;
   } catch (e) {
@@ -126,15 +139,42 @@ async function getRecipeCoverFallback(codigo: string, categoria: string): Promis
   }
 }
 
+export function semImagemCadastrada(url?: string | null): boolean {
+  return !url || url.trim() === "" || url.trim() === "-";
+}
+
 async function resolveImagensReceitas(recipes: SheetRecipe[]): Promise<SheetRecipe[]> {
   return Promise.all(
     recipes.map(async (r) => {
-      const semImagem = !r.imagem_url || r.imagem_url.trim() === "-" || r.imagem_url.trim() === "";
-      if (!semImagem) return r;
+      if (!semImagemCadastrada(r.imagem_url)) return r;
       const fallback = await getRecipeCoverFallback(r.id, r.categoria);
       return fallback ? { ...r, imagem_url: fallback } : r;
     })
   );
+}
+
+// Usado pelo sincronizador: procura a capa (1ª página do PDF no Drive) das receitas que estão
+// sem imagem na planilha, UMA vez e com poucas consultas simultâneas. O resultado é gravado no
+// banco, e o app deixa de consultar o Drive a cada vez que alguém abre a lista de receitas.
+// Se a capa de alguma receita não for encontrada, ela continua sem imagem (como antes).
+export async function resolverCapasPendentes<T extends { id: string; categoria: string; imagem_url: string }>(
+  recipes: T[],
+  concorrencia = 6
+): Promise<T[]> {
+  const resultado = recipes.map((r) => ({ ...r }));
+  const pendentes = resultado.filter((r) => semImagemCadastrada(r.imagem_url));
+  let proximo = 0;
+
+  const trabalhador = async () => {
+    while (proximo < pendentes.length) {
+      const r = pendentes[proximo++];
+      const capa = await getRecipeCoverFallback(r.id, r.categoria);
+      if (capa) r.imagem_url = capa;
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concorrencia, pendentes.length) }, trabalhador));
+  return resultado;
 }
 
 async function buscarArquivoReceitaGratuita(codigo: string): Promise<string | null> {

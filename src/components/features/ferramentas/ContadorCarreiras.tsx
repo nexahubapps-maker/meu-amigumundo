@@ -197,7 +197,7 @@ export const ContadorCarreiras = ({ onBack }: ContadorCarreirasProps) => {
   };
 
   const textureLaranjaStyle = {
-    backgroundImage: "url('https://ik.imagekit.io/51b3srlsg/textura_laranja.jpeg')",
+    backgroundImage: "url('https://ik.imagekit.io/51b3srlsg/textura_laranja.jpeg?tr=w-300,q-70')",
     backgroundRepeat: "repeat",
     backgroundSize: "150px",
     textShadow: "1px 1px 2px rgba(0,0,0,0.5)",

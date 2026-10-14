@@ -5,6 +5,7 @@ import { Heart, Search, Share2 } from "lucide-react";
 import { type SheetRecipe } from "@/utils/sheets";
 import { showSuccess } from "@/utils/toast";
 import { appendShareUTM } from "@/lib/tracking/utmify-service";
+import { urlCapa, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE } from "@/utils/capas";
 
 interface RecipeGridCardProps {
   recipe: SheetRecipe;
@@ -57,12 +58,19 @@ export const RecipeGridCard = ({
     <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col justify-between p-1">
       <div className="relative aspect-square bg-gray-50 overflow-hidden rounded-lg group">
         <img
-          src={recipe.imagem_url}
+          src={urlCapa(recipe.imagem_url, LARGURA_CAPA_CARD)}
           alt={recipe.nome}
           loading="lazy"
           decoding="async"
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 cursor-zoom-in"
-          onClick={() => onZoomImage(recipe.imagem_url)}
+          onError={(e) => {
+            // Se a versão leve não carregar, volta uma única vez para a imagem original.
+            const img = e.currentTarget;
+            if (img.dataset.original) return;
+            img.dataset.original = "1";
+            img.src = recipe.imagem_url;
+          }}
+          onClick={() => onZoomImage(urlCapa(recipe.imagem_url, LARGURA_CAPA_GRANDE))}
         />
 
         <div className="absolute top-1.5 left-1.5 bg-black/50 text-white p-1 rounded-full pointer-events-none">

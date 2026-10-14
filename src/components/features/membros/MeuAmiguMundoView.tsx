@@ -1,5 +1,6 @@
 "use client";
 
+import { urlCapa, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE, LARGURA_CAPA_MINI } from "@/utils/capas";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, User as UserIcon, ExternalLink, Loader2, Pencil, LogOut, Heart, Trash2, Printer, Calculator, ListChecks, Ruler, Palette, Lock, Wrench, BookOpen, ShoppingBag } from "lucide-react";
@@ -271,10 +272,11 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                       <div key={item.id} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col justify-between p-1">
                         <div className="relative aspect-square bg-gray-50 overflow-hidden rounded-lg">
                           <img
-                            src={item.imagem_url || `https://picsum.photos/seed/${item.id}/400/400`}
+                            src={urlCapa(item.imagem_url, LARGURA_CAPA_CARD) || `https://picsum.photos/seed/${item.id}/400/400`}
                             alt={item.nome}
+                            loading="lazy"
                             className="w-full h-full object-cover cursor-zoom-in"
-                            onClick={() => setZoomImage(item.imagem_url || `https://picsum.photos/seed/${item.id}/400/400`)}
+                            onClick={() => setZoomImage(urlCapa(item.imagem_url, LARGURA_CAPA_GRANDE) || `https://picsum.photos/seed/${item.id}/400/400`)}
                           />
                           <button
                             onClick={() => toggleFavoritoReceita(item)}
@@ -422,7 +424,7 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                       className="bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm flex items-center gap-3"
                     >
                       <img
-                        src={item.imagem_url || `https://picsum.photos/seed/${item.codigo_item}/150/150`}
+                        src={urlCapa(item.imagem_url, LARGURA_CAPA_MINI) || `https://picsum.photos/seed/${item.codigo_item}/150/150`}
                         alt={item.nome_item}
                         className="w-16 h-16 rounded-xl object-cover border border-gray-100 shrink-0 bg-gray-50"
                       />

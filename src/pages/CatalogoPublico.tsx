@@ -1,4 +1,5 @@
 "use client";
+import { urlCapa, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE } from "@/utils/capas";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { User as UserIcon, MapPin, Search, ZoomIn, Loader2 } from "lucide-react";
@@ -161,10 +162,11 @@ export default function CatalogoPublico() {
             <div key={item.codigo_produto} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden p-1">
               <div className="relative aspect-square bg-gray-50 overflow-hidden rounded-lg">
                 <img
-                  src={item.imagem_url}
+                  src={urlCapa(item.imagem_url, LARGURA_CAPA_CARD)}
                   alt={item.nome_produto}
+                  loading="lazy"
                   className="w-full h-full object-cover cursor-zoom-in"
-                  onClick={() => setZoomImage(item.imagem_url)}
+                  onClick={() => setZoomImage(urlCapa(item.imagem_url, LARGURA_CAPA_GRANDE))}
                 />
               </div>
               <div className="pt-1.5">

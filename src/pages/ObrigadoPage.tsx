@@ -1,5 +1,6 @@
 "use client";
 
+import { urlCapa, LARGURA_CAPA_MINI } from "@/utils/capas";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { CheckCircle2, Download, ExternalLink, ArrowLeft, Loader2, AlertCircle, ShoppingBag, RefreshCw, Clock } from "lucide-react";
@@ -258,7 +259,7 @@ export default function ObrigadoPage() {
                   <div key={item.id} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <img
-                        src={item.imagem_url || `https://picsum.photos/seed/${item.codigo_produto}/150/150`}
+                        src={urlCapa(item.imagem_url, LARGURA_CAPA_MINI) || `https://picsum.photos/seed/${item.codigo_produto}/150/150`}
                         alt={item.nome_produto}
                         className="w-12 h-12 rounded-xl object-cover border border-gray-100 shrink-0 bg-gray-50"
                       />

@@ -1,5 +1,6 @@
 "use client";
 
+import { urlCapa, LARGURA_CAPA_MINI, LARGURA_CAPA_MEDIA } from "@/utils/capas";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -126,7 +127,7 @@ export const PremiumSalesView = ({ onBack }: PremiumSalesViewProps) => {
                   style={{ zIndex: 4 - i, transform: `rotate(${(i - 1.5) * 6}deg)` }}
                   className="w-16 h-16 rounded-2xl border-[3px] border-white shadow-lg overflow-hidden bg-gray-100"
                 >
-                  <img src={r.imagem_url} alt={r.nome} className="w-full h-full object-cover" />
+                  <img src={urlCapa(r.imagem_url, LARGURA_CAPA_MINI)} alt={r.nome} className="w-full h-full object-cover" />
                 </div>
               ))}
             </div>
@@ -302,7 +303,7 @@ export const PremiumSalesView = ({ onBack }: PremiumSalesViewProps) => {
             {receitasCarrossel.map((r, i) => (
               <div key={`${r.id}-${i}`} className="inline-block w-32 shrink-0 mx-1.5">
                 <div className="w-32 h-32 rounded-2xl overflow-hidden shadow-xl bg-white/10">
-                  <img src={r.imagem_url} alt={r.nome} className="w-full h-full object-cover" />
+                  <img src={urlCapa(r.imagem_url, LARGURA_CAPA_MEDIA)} alt={r.nome} className="w-full h-full object-cover" />
                 </div>
                 <p className="text-white text-[10px] font-bold mt-1.5 truncate whitespace-normal line-clamp-1 w-32">{r.nome}</p>
               </div>
