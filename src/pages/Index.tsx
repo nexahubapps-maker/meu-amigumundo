@@ -21,6 +21,7 @@ import { CategoryDetailView } from "@/components/features/catalog/CategoryDetail
 import { SearchResultsView } from "@/components/features/catalog/SearchResultsView";
 import { RecipeSearchBar } from "@/components/features/catalog/RecipeSearchBar";
 import { AllRecipesSection } from "@/components/features/catalog/AllRecipesSection";
+import { RecipeGridCard } from "@/components/features/catalog/RecipeGridCard";
 import { LightboxModal } from "@/components/features/catalog/LightboxModal";
 import { InstallGuideCard } from "@/components/features/pwa/InstallGuideCard";
 import { Breadcrumbs } from "@/components/common/Breadcrumbs";
@@ -658,14 +659,19 @@ export default function Index() {
 
             <div className={catalogTab === "todas" ? "" : "hidden"}>
               <AllRecipesSection
-                isInCart={isInCart}
-                onRecipeAdd={handleRecipeAdd}
-                onRecipeRemove={removeFromCart}
-                onZoomImage={setZoomImage}
-                favorites={favorites}
-                onToggleFavorite={(recipe) =>
-                  toggleFavorite(recipe.id, { nome: recipe.nome, imagem_url: recipe.imagem_url, tipo: "receita" })
-                }
+                renderCard={(recipe) => (
+                  <RecipeGridCard
+                    recipe={recipe}
+                    added={isInCart(recipe.id)}
+                    isFavorite={favorites.includes(recipe.id)}
+                    onAdd={handleRecipeAdd}
+                    onRemove={removeFromCart}
+                    onZoomImage={setZoomImage}
+                    onToggleFavorite={() =>
+                      toggleFavorite(recipe.id, { nome: recipe.nome, imagem_url: recipe.imagem_url, tipo: "receita" })
+                    }
+                  />
+                )}
               />
             </div>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { imagekitLeve } from "@/utils/capas";
 import { type Pack } from "@/data/packs";
 import { Heart, Share2 } from "lucide-react";
 import { showSuccess } from "@/utils/toast";
@@ -49,7 +50,7 @@ export const PackCard = ({ pack, inCart, isFavorite, onToggleFavorite, onAdd, on
     <div className={`flex flex-col rounded-2xl overflow-hidden bg-white shadow-[0_20px_45px_-10px_rgba(0,0,0,0.22),0_10px_20px_-5px_rgba(0,0,0,0.1)] hover:shadow-[0_28px_55px_-12px_rgba(0,0,0,0.32)] hover:-translate-y-2 transition-all duration-300 border-2 border-gray-100 ${inCart ? 'border-[#44FF00]' : ''}`}>
       <div className="relative aspect-square w-full bg-gray-50">
         <img
-          src={pack.imagem_url || `https://picsum.photos/seed/${pack.id}/400/400`}
+          src={imagekitLeve(pack.imagem_url || "", 480) || `https://picsum.photos/seed/${pack.id}/400/400`}
           alt={pack.nome}
           className="w-full h-full object-cover cursor-zoom-in"
           onClick={(e) => {

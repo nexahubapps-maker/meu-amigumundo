@@ -1,14 +1,18 @@
 "use client";
 
-import { urlCapa, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE, LARGURA_CAPA_MINI } from "@/utils/capas";
+import { urlCapa, idArquivoDaCapa, idArquivoDoLink, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE, LARGURA_CAPA_MINI } from "@/utils/capas";
+import { showError } from "@/utils/toast";
+import { AllRecipesSection } from "@/components/features/catalog/AllRecipesSection";
+import { PremiumRecipeCard } from "@/components/features/membros/PremiumRecipeCard";
+import { SuperPacksSection } from "@/components/features/membros/SuperPacksSection";
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, User as UserIcon, ExternalLink, Loader2, Pencil, LogOut, Heart, Trash2, Printer, Calculator, ListChecks, Ruler, Palette, Lock, Wrench, BookOpen, ShoppingBag } from "lucide-react";
+import { ArrowLeft, User as UserIcon, ExternalLink, Loader2, Pencil, LogOut, Heart, Trash2, Printer, Calculator, ListChecks, Ruler, Palette, Lock, Wrench, BookOpen, ShoppingBag, Package } from "lucide-react";
 import { VisualizadorPDF } from "./VisualizadorPDF";
 import { useAuth } from "@/context/AuthContext";
 import { getProfile, type Perfil } from "@/utils/profile";
 import { supabase } from "@/lib/supabase";
-import { getRecipesByIds, getDriveFileUrl, getPacksByIds, getInfoprodutosByIds, getInfoprodutos, type SheetInfoproduto, getReceitaGratuitaDownloadUrl, getCategories, getRecipesByCategoria } from "@/utils/sheets";
+import { getRecipesByIds, getDriveFileUrl, getPacksByIds, getInfoprodutosByIds, getInfoprodutos, type SheetInfoproduto, getReceitaGratuitaDownloadUrl, getCategories, getRecipesByCategoria, getPacks, type SheetPack } from "@/utils/sheets";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
 import { CalculadoraPreco } from "@/components/features/ferramentas/CalculadoraPreco";
 import { ContadorCarreiras } from "@/components/features/ferramentas/ContadorCarreiras";
@@ -56,6 +60,12 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
   const [infoprodutosList, setInfoprodutosList] = useState<SheetInfoproduto[]>([]);
   const ateliePromissionalRef = useRef<HTMLDivElement>(null);
 
+  // Super Packs Temáticos (PDFs) e as duas visões da Galeria
+  const superPacksRef = useRef<HTMLDivElement>(null);
+  const [packsList, setPacksList] = useState<SheetPack[]>([]);
+  const [isLoadingPacks, setIsLoadingPacks] = useState(true);
+  const [subAbaGaleria, setSubAbaGaleria] = useState<"todas" | "categorias">("todas");
+
   const [favoritosList, setFavoritosList] = useState<any[]>([]);
   const [isLoadingFavoritos, setIsLoadingFavoritos] = useState(false);
 
@@ -95,18 +105,26 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
   }, [activeTab, infoprodutosList.length]);
 
   useEffect(() => {
+    let cancelado = false;
+    getPacks().then((lista) => {
+      if (cancelado) return;
+      setPacksList(lista.filter((p) => p.ativo).sort((a, b) => a.id.localeCompare(b.id)));
+      setIsLoadingPacks(false);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const fetchReceitasDaCategoria = async () => {
       if (!categoriaSelecionadaCatalogo) return;
       setIsLoadingReceitasCategoria(true);
       try {
+        // O ID do PDF já vem na capa (gerada do próprio PDF): não precisa consultar o Drive
+        // uma vez por receita, como era feito antes.
         const receitas = await getRecipesByCategoria(categoriaSelecionadaCatalogo.id);
-        const resolved = await Promise.all(
-          receitas.map(async (r: any) => {
-            const link = await getDriveFileUrl(r.id, r.categoria);
-            return { ...r, linkAcesso: link };
-          })
-        );
-        setReceitasDaCategoriaSelecionada(resolved);
+        setReceitasDaCategoriaSelecionada(receitas);
       } catch (e) {
         console.error("Erro ao carregar receitas da categoria:", e);
         setReceitasDaCategoriaSelecionada([]);
@@ -181,6 +199,40 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
 
   const [pdfAberto, setPdfAberto] = useState<{ fileId: string; titulo: string } | null>(null);
 
+  // Abre a receita no visualizador. O ID do PDF já está na capa (que é gerada do próprio PDF),
+  // então normalmente não há consulta ao Drive. Só se a capa não for do Drive é que procura.
+  const abrirPdfDaReceita = async (item: { id: string; nome: string; imagem_url: string; categoria?: string }) => {
+    let fileId = idArquivoDaCapa(item.imagem_url);
+    if (!fileId) {
+      fileId = extrairFileId(await getDriveFileUrl(item.id, item.categoria || ""));
+    }
+    if (fileId) setPdfAberto({ fileId, titulo: item.nome });
+    else showError("Não foi possível abrir este PDF agora. Tente novamente em instantes.");
+  };
+
+  // O pack é um PDF único; o ID dele vem do link de entrega cadastrado.
+  const abrirPdfDoPack = (pack: SheetPack) => {
+    const fileId = idArquivoDoLink(pack.link_entrega);
+    if (fileId) setPdfAberto({ fileId, titulo: pack.nome });
+    else showError("Este pack ainda não está disponível.");
+  };
+
+  const irParaSuperPacks = () => {
+    setActiveTab("Catálogo");
+    setCategoriaSelecionadaCatalogo(null);
+    // A seção pode ainda não estar na tela (troca de aba ou de categoria): tenta algumas vezes.
+    let tentativas = 0;
+    const tentar = () => {
+      const alvo = superPacksRef.current;
+      if (alvo) {
+        alvo.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      if (++tentativas < 15) setTimeout(tentar, 100);
+    };
+    setTimeout(tentar, 50);
+  };
+
   return (
     <div className="fixed inset-0 z-[90] bg-[#F5F5F7] overflow-y-auto animate-in slide-in-from-bottom duration-300 flex flex-col">
       <div className="sm:max-w-6xl sm:mx-auto sm:mt-6">
@@ -220,7 +272,17 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
       </div>
 
       {/* Atalho pro Ateliê Lucrativo (infoprodutos bônus) */}
-      <div className="border-t border-gray-100 bg-white px-4 sm:px-6 py-3">
+      <div className="border-t border-gray-100 bg-white px-4 sm:px-6 py-3 space-y-2">
+        <div className="max-w-6xl mx-auto">
+          <button
+            onClick={irParaSuperPacks}
+            style={{ backgroundColor: "#3CB19E" }}
+            className={`w-full flex items-center justify-center gap-1.5 py-2 rounded-xl font-black text-[10px] sm:text-[11px] uppercase tracking-wide text-white active:scale-95 transition-transform hover:-translate-y-0.5 duration-200 ${SOMBRA_3D}`}
+          >
+            <Package size={13} />
+            Super Packs Temáticos
+          </button>
+        </div>
         <div className="max-w-6xl mx-auto flex items-center gap-2">
           <button
             onClick={() => {
@@ -266,72 +328,57 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                   <p className="text-xs text-gray-400 font-bold text-center py-10">Nenhuma receita nessa categoria ainda.</p>
                 ) : (
                   <div className="grid grid-cols-3 lg:grid-cols-5 gap-1 sm:gap-2 lg:gap-4">
-                    {receitasDaCategoriaSelecionada.map((item) => {
-                      const isFav = favoritosList.some((f) => f.codigo_item === item.id);
-                      return (
-                      <div key={item.id} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden flex flex-col justify-between p-1">
-                        <div className="relative aspect-square bg-gray-50 overflow-hidden rounded-lg">
-                          <img
-                            src={urlCapa(item.imagem_url, LARGURA_CAPA_CARD) || `https://picsum.photos/seed/${item.id}/400/400`}
-                            alt={item.nome}
-                            loading="lazy"
-                            className="w-full h-full object-cover cursor-zoom-in"
-                            onClick={() => setZoomImage(urlCapa(item.imagem_url, LARGURA_CAPA_GRANDE) || `https://picsum.photos/seed/${item.id}/400/400`)}
-                          />
-                          <button
-                            onClick={() => toggleFavoritoReceita(item)}
-                            className={`absolute top-1 right-1 bg-white/90 backdrop-blur-sm p-1 rounded-full shadow-md ${isFav ? "text-[#44FF00]" : "text-gray-400"}`}
-                          >
-                            <Heart size={13} fill={isFav ? "currentColor" : "none"} />
-                          </button>
-                          <div className="absolute bottom-1 left-1 bg-black/70 backdrop-blur-sm text-white text-[7px] lg:text-[9px] font-bold px-1.5 py-0.5 rounded-md">
-                            ({item.id})
-                          </div>
-                        </div>
-                        <div className="pt-1.5 flex flex-col justify-between flex-1">
-                          <h4 className="text-[9px] lg:text-xs font-black text-gray-800 uppercase tracking-tight line-clamp-1 leading-none mb-1.5">
-                            {item.nome}
-                          </h4>
-                          <div className="flex flex-col gap-1">
-                            {item.linkAcesso ? (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    const fileId = extrairFileId(item.linkAcesso);
-                                    if (fileId) setPdfAberto({ fileId, titulo: item.nome });
-                                  }}
-                                  className="flex items-center justify-center gap-1 bg-[#5D0599] text-white py-1 rounded-lg font-black text-[8px] lg:text-[10px] uppercase tracking-wider transition-all hover:scale-105 active:scale-95"
-                                >
-                                  <ExternalLink size={10} /> Abrir
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    const fileId = extrairFileId(item.linkAcesso);
-                                    if (fileId) setPdfAberto({ fileId, titulo: item.nome });
-                                  }}
-                                  className="flex items-center justify-center gap-1 bg-gray-100 text-gray-800 py-1 rounded-lg font-black text-[8px] lg:text-[10px] uppercase tracking-wider transition-all hover:scale-105 active:scale-95"
-                                >
-                                  <Printer size={10} /> Imprimir
-                                </button>
-                              </>
-                            ) : (
-                              <span className="text-[8px] font-bold text-amber-600 bg-amber-50 px-1.5 py-1 rounded-lg text-center">
-                                Indisponível
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      );
-                    })}
+                    {receitasDaCategoriaSelecionada.map((item) => (
+                      <PremiumRecipeCard
+                        key={item.id}
+                        item={item}
+                        isFav={favoritosList.some((f) => f.codigo_item === item.id)}
+                        onToggleFavorito={() => toggleFavoritoReceita(item)}
+                        onZoomImage={setZoomImage}
+                        onAbrir={() => abrirPdfDaReceita(item)}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
             ) : (
               <div className="max-w-6xl mx-auto">
-                <p className="text-xs font-black text-gray-500 uppercase tracking-wider mb-3">
-                  Todas as Categorias
-                </p>
+                {/* Selos em cinza claro: duas visões dentro da Galeria */}
+                <div className="flex items-center gap-2 mb-4">
+                  {([
+                    { id: "todas", label: "Todas as receitas" },
+                    { id: "categorias", label: "Categorias" },
+                  ] as const).map((aba) => {
+                    const ativa = subAbaGaleria === aba.id;
+                    return (
+                      <button
+                        key={aba.id}
+                        onClick={() => setSubAbaGaleria(aba.id)}
+                        className={`px-3.5 py-1.5 rounded-full font-black text-[10px] sm:text-[11px] uppercase tracking-wide transition-colors ${
+                          ativa ? "bg-gray-300 text-gray-900" : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                        }`}
+                      >
+                        {aba.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className={subAbaGaleria === "todas" ? "" : "hidden"}>
+                  <AllRecipesSection
+                    renderCard={(recipe) => (
+                      <PremiumRecipeCard
+                        item={recipe}
+                        isFav={favoritosList.some((f) => f.codigo_item === recipe.id)}
+                        onToggleFavorito={() => toggleFavoritoReceita(recipe)}
+                        onZoomImage={setZoomImage}
+                        onAbrir={() => abrirPdfDaReceita(recipe)}
+                      />
+                    )}
+                  />
+                </div>
+
+                <div className={subAbaGaleria === "categorias" ? "" : "hidden"}>
                 <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-3">
                   {categoriesList.filter((cat) => cat.ativo).map((cat) => (
                     <div
@@ -351,6 +398,7 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                       </span>
                     </div>
                   ))}
+                </div>
                 </div>
 
                 {infoprodutosList.length > 0 && (
@@ -393,6 +441,15 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                     </div>
                   </div>
                 )}
+
+                <div ref={superPacksRef} className="mt-10 pt-8 border-t border-gray-200">
+                  <SuperPacksSection
+                    packs={packsList}
+                    isLoading={isLoadingPacks}
+                    onAbrir={abrirPdfDoPack}
+                    onZoomImage={setZoomImage}
+                  />
+                </div>
               </div>
             )
           ) : activeTab === "Favoritos" ? (

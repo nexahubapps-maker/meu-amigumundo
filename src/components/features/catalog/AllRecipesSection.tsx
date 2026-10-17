@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { getRecipesPage, type SheetRecipe } from "@/utils/sheets";
-import { RecipeGridCard } from "@/components/features/catalog/RecipeGridCard";
 import { SOMBRA_3D } from "@/lib/style3d";
 
 // Quantas receitas carregam por vez (primeira página e cada clique em "Ver mais").
@@ -12,22 +11,11 @@ const TAMANHO_PAGINA = 30;
 const GRADE = "grid grid-cols-3 lg:grid-cols-5 gap-1 sm:gap-2 lg:gap-4";
 
 interface AllRecipesSectionProps {
-  isInCart: (id: string) => boolean;
-  onRecipeAdd: (recipe: SheetRecipe) => void;
-  onRecipeRemove: (id: string) => void;
-  onZoomImage: (url: string) => void;
-  favorites: string[];
-  onToggleFavorite: (recipe: SheetRecipe) => void;
+  // Quem usa decide como desenhar cada card (Loja: com "Quero"; Premium: com "Abrir/Imprimir").
+  renderCard: (recipe: SheetRecipe) => React.ReactNode;
 }
 
-export const AllRecipesSection = ({
-  isInCart,
-  onRecipeAdd,
-  onRecipeRemove,
-  onZoomImage,
-  favorites,
-  onToggleFavorite,
-}: AllRecipesSectionProps) => {
+export const AllRecipesSection = ({ renderCard }: AllRecipesSectionProps) => {
   const [recipes, setRecipes] = useState<SheetRecipe[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -121,16 +109,7 @@ export const AllRecipesSection = ({
     <div>
       <div className={GRADE}>
         {recipes.map((recipe) => (
-          <RecipeGridCard
-            key={recipe.id}
-            recipe={recipe}
-            added={isInCart(recipe.id)}
-            isFavorite={favorites.includes(recipe.id)}
-            onAdd={onRecipeAdd}
-            onRemove={onRecipeRemove}
-            onZoomImage={onZoomImage}
-            onToggleFavorite={() => onToggleFavorite(recipe)}
-          />
+          <React.Fragment key={recipe.id}>{renderCard(recipe)}</React.Fragment>
         ))}
       </div>
 

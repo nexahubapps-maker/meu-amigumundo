@@ -28,3 +28,27 @@ export function urlCapa(url: string, largura: number): string {
   const m = url.match(RE_LH3) || url.match(RE_DRIVE_THUMB);
   return m ? montarUrlCapa(m[1], largura) : url;
 }
+
+// A capa é gerada a partir do próprio PDF, então o ID que está nela é o ID do PDF no Drive.
+// Isso permite abrir o PDF sem fazer nenhuma consulta ao Drive. Devolve null se a imagem
+// não for uma capa do Drive (ex.: imagem própria no ImageKit, ou receita ainda sem capa).
+export function idArquivoDaCapa(url: string): string | null {
+  if (!url) return null;
+  const m = url.match(RE_LH3) || url.match(RE_DRIVE_THUMB);
+  return m ? m[1] : null;
+}
+
+// ID do arquivo a partir de um link do Drive: .../file/d/<ID>/view, ...?id=<ID> ou ...&id=<ID>.
+export function idArquivoDoLink(link: string): string | null {
+  if (!link) return null;
+  const m = link.match(/\/file\/d\/([A-Za-z0-9_-]+)/) || link.match(/[?&]id=([A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+// Imagens no ImageKit podem ser redimensionadas na hora, pela própria URL. Útil para capas de
+// packs e banners, que estavam sendo baixados em tamanho cheio para aparecer num card pequeno.
+// Qualquer outra imagem (ou uma URL que já tenha "tr=") volta como está.
+export function imagekitLeve(url: string, largura: number, qualidade = 75): string {
+  if (!url || !url.startsWith("https://ik.imagekit.io/") || /[?&]tr=/.test(url)) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}tr=w-${largura},q-${qualidade}`;
+}
