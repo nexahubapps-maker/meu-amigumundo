@@ -16,7 +16,7 @@ interface ConteudoVenda {
 }
 
 const CONTEUDO_POR_PRODUTO: Record<string, ConteudoVenda> = {
-  "instagram-profissional": {
+  "9501": {
     subtitulo: "Um perfil organizado vende mesmo enquanto você está ocupada crochetando.",
     bullets: [
       "Monte um perfil que passa profissionalismo já na primeira olhada",
@@ -25,7 +25,7 @@ const CONTEUDO_POR_PRODUTO: Record<string, ConteudoVenda> = {
       "Responda no direct de um jeito que fecha venda, sem parecer forçado",
     ],
   },
-  "pinterest-profissional": {
+  "9502": {
     subtitulo: "Descubra como aparecer pra quem já está procurando o que você faz.",
     bullets: [
       "Organize seu perfil pra aparecer nas buscas certas, pro público certo",
@@ -34,7 +34,7 @@ const CONTEUDO_POR_PRODUTO: Record<string, ConteudoVenda> = {
       "Antecipe datas comemorativas e venda antes da concorrência",
     ],
   },
-  "whatsapp-profissional": {
+  "9503": {
     subtitulo: "Transforme conversas em vendas, sem parecer robótica nem forçada.",
     bullets: [
       "Transforme seu WhatsApp comum num catálogo profissional, com respostas prontas",
@@ -57,8 +57,7 @@ const CONTEUDO_PADRAO: ConteudoVenda = {
 
 export const InfoprodutoSalesModal = ({ infoproduto, onClose, onBuy }: InfoprodutoSalesModalProps) => {
   const navigate = useNavigate();
-  const idConteudo = infoproduto.link_entrega?.split("/").filter(Boolean).pop() || "";
-  const conteudo = CONTEUDO_POR_PRODUTO[idConteudo] || CONTEUDO_PADRAO;
+  const conteudo = CONTEUDO_POR_PRODUTO[infoproduto.id] || CONTEUDO_PADRAO;
   const precoOriginal = infoproduto.preco / 0.4;
 
   const handleComprar = () => {

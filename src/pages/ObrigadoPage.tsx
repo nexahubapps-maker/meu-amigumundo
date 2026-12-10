@@ -3,7 +3,7 @@
 import { urlCapa, LARGURA_CAPA_MINI } from "@/utils/capas";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { CheckCircle2, Download, ExternalLink, ArrowLeft, Loader2, AlertCircle, ShoppingBag, RefreshCw, Clock } from "lucide-react";
+import { CheckCircle2, Download, PlayCircle, ExternalLink, ArrowLeft, Loader2, AlertCircle, ShoppingBag, RefreshCw, Clock } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { 
   getRecipesByIds, 
@@ -143,7 +143,7 @@ export default function ObrigadoPage() {
       case "pack":
         return "Acessar pasta do Pack";
       case "infoproduto":
-        return "Acessar conteúdo";
+        return "Acessar curso";
       default:
         return "Acessar conteúdo";
     }
@@ -281,7 +281,7 @@ export default function ObrigadoPage() {
                           rel="noopener noreferrer"
                           className="w-full sm:w-auto bg-[#44FF00] hover:bg-[#3ee600] active:scale-95 text-[#171717] px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm"
                         >
-                          <Download size={14} />
+                          {item.tipo_produto === "infoproduto" ? <PlayCircle size={14} /> : <Download size={14} />}
                           {getButtonText(item.tipo_produto)}
                           <ExternalLink size={12} className="opacity-70" />
                         </a>

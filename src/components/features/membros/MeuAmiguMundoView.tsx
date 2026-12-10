@@ -6,7 +6,6 @@ import { AllRecipesSection } from "@/components/features/catalog/AllRecipesSecti
 import { PremiumRecipeCard } from "@/components/features/membros/PremiumRecipeCard";
 import { SuperPacksSection } from "@/components/features/membros/SuperPacksSection";
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { ArrowLeft, User as UserIcon, ExternalLink, Loader2, Pencil, LogOut, Heart, Trash2, Printer, Calculator, ListChecks, Ruler, Palette, Lock, Wrench, BookOpen, ShoppingBag, Package } from "lucide-react";
 import { VisualizadorPDF } from "./VisualizadorPDF";
 import { useAuth } from "@/context/AuthContext";
@@ -47,7 +46,6 @@ const FERRAMENTAS = [
 
 export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProps) => {
   const { user, signOut } = useAuth();
-  const navigate = useNavigate();
 
   const [profile, setProfile] = useState<Perfil | null>(null);
   const [activeTab, setActiveTab] = useState<TabType>("Catálogo");
@@ -429,8 +427,9 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
                           ctaLabel="Abrir"
                           onOpen={() => {
                             try {
-                              const path = new URL(info.link_entrega).pathname;
-                              navigate(path);
+                              const url = new URL(info.link_entrega);
+                              if (url.protocol !== "https:") throw new Error("protocolo inválido");
+                              window.open(url.href, "_blank", "noopener,noreferrer");
                             } catch {
                               console.warn("link_entrega inválido pro infoproduto:", info.id);
                             }

@@ -11,8 +11,6 @@ import ObrigadoPage from "@/pages/ObrigadoPage";
 import CatalogoPublico from "./pages/CatalogoPublico";
 import PremiumPage from "./pages/PremiumPage";
 import PremiumCheckout from "./pages/PremiumCheckout";
-import InfoprodutoHome from "./pages/conteudo/InfoprodutoHome";
-import { ModuleReader } from "./components/features/infoprodutos/ModuleReader";
 import NotFound from "./pages/NotFound";
 import { FloatingBackButton } from "@/components/common/FloatingBackButton";
 import { DailyReminderPopup } from "@/components/common/DailyReminderPopup";
@@ -63,8 +61,6 @@ const App = () => (
               <Route path="/premium/assinar" element={<PremiumCheckout />} />
               
               {/* Conteúdo de Infoprodutos */}
-              <Route path="/conteudo/:infoprodutoId" element={<InfoprodutoHome />} />
-              <Route path="/conteudo/:infoprodutoId/modulo/:numero" element={<ModuleReader />} />
               
               <Route path="*" element={<NotFound />} />
             </Routes>
