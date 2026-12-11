@@ -388,6 +388,77 @@ interface CartItemPayload {
   imagem_url?: string;
 }
 
+const CODIGO_VALIDO = /^[A-Za-z0-9_-]{1,40}$/;
+const arredondar2 = (n: number) => Math.round(n * 100) / 100;
+
+// Mesma regra do app (src/utils/pricing.ts): receita R$ 3,00 até 10 itens; R$ 2,50 a partir de 11.
+function precoPorReceita(qtdReceitas: number): number {
+  return qtdReceitas < 11 ? 3 : 2.5;
+}
+
+interface ResultadoPreco { ok: boolean; total: number; precos: number[]; erro?: string }
+
+// Calcula o total no servidor, com os preços oficiais do banco. O valor enviado pelo navegador nunca é usado para cobrar.
+async function calcularTotalServidor(items: CartItemPayload[], env: Env): Promise<ResultadoPreco> {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
+    return { ok: false, total: 0, precos: [], erro: "Carrinho inválido." };
+  }
+  const vistos = new Set<string>();
+  for (const item of items) {
+    const id = String(item?.id ?? "");
+    if (!CODIGO_VALIDO.test(id)) return { ok: false, total: 0, precos: [], erro: "Item inválido no carrinho." };
+    if (vistos.has(`${item.tipo}:${id}`)) return { ok: false, total: 0, precos: [], erro: "Item repetido no carrinho." };
+    vistos.add(`${item.tipo}:${id}`);
+    if (item.tipo !== "receita" && item.tipo !== "pack" && item.tipo !== "infoproduto") {
+      return { ok: false, total: 0, precos: [], erro: "Tipo de item inválido." };
+    }
+  }
+
+  const idsDe = (tipo: string) => items.filter((i) => i.tipo === tipo).map((i) => String(i.id));
+  const buscar = async (tabela: string, colunas: string, ids: string[]): Promise<Map<string, any> | null> => {
+    if (ids.length === 0) return new Map();
+    const res = await supabaseRest(
+      `${tabela}?select=${colunas}&ativo=eq.true&codigo=in.(${ids.join(",")})`,
+      env.SUPABASE_SERVICE_ROLE_KEY
+    );
+    if (!res.ok) return null;
+    const dados: any = await res.json();
+    const mapa = new Map<string, any>();
+    for (const linha of Array.isArray(dados) ? dados : []) mapa.set(String(linha.codigo), linha);
+    return mapa;
+  };
+
+  const [receitas, packs, infos] = await Promise.all([
+    buscar("receitas", "codigo", idsDe("receita")),
+    buscar("packs", "codigo,preco", idsDe("pack")),
+    buscar("infoprodutos", "codigo,preco,bump_ativo", idsDe("infoproduto"))
+  ]);
+  if (!receitas || !packs || !infos) return { ok: false, total: 0, precos: [], erro: "Não foi possível validar os preços agora. Tente novamente." };
+
+  const qtdReceitas = items.filter((i) => i.tipo === "receita").length;
+  const precos: number[] = [];
+  for (const item of items) {
+    const id = String(item.id);
+    let preco: number | undefined;
+    if (item.tipo === "receita") preco = receitas.has(id) ? precoPorReceita(qtdReceitas) : undefined;
+    else if (item.tipo === "pack") preco = packs.has(id) ? Number(packs.get(id).preco) : undefined;
+    else if (infos.has(id)) {
+      // Curso: preço cheio (modal/upsell) ou, se permitido, o bônus do checkout com 20% de desconto. Nenhum outro valor é aceito.
+      const info = infos.get(id);
+      const cheio = Number(info.preco);
+      const comBonus = arredondar2(cheio * 0.8);
+      const declarado = Number(item.preco);
+      if (Math.abs(declarado - cheio) <= 0.01) preco = cheio;
+      else if (info.bump_ativo === true && Math.abs(declarado - comBonus) <= 0.01) preco = comBonus;
+    }
+    if (preco === undefined || !Number.isFinite(preco) || preco <= 0) {
+      return { ok: false, total: 0, precos: [], erro: "Um dos itens do carrinho não está mais disponível. Atualize a página e tente novamente." };
+    }
+    precos.push(preco);
+  }
+  return { ok: true, total: arredondar2(precos.reduce((s, p) => s + p, 0)), precos };
+}
+
 async function handleCriarPagamento(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") {
     return new Response(JSON.stringify({ error: "Método não permitido" }), { status: 405 });
@@ -399,7 +470,7 @@ async function handleCriarPagamento(request: Request, env: Env): Promise<Respons
       paymentMethod,
       paymentMethodId,
       cardToken,
-      amount,
+      amount: amountCliente,
       email,
       nome,
       cpf,
@@ -425,12 +496,22 @@ async function handleCriarPagamento(request: Request, env: Env): Promise<Respons
       utm_content?: string;
     } = body;
 
-    if (!email || !nome || !cpf || !amount || !items || items.length === 0) {
+    if (!email || !nome || !cpf || !amountCliente || !items || items.length === 0) {
       return new Response(JSON.stringify({ error: "Dados obrigatórios ausentes." }), { status: 400 });
     }
     if (paymentMethod === "card" && !cardToken) {
       return new Response(JSON.stringify({ error: "Token do cartão ausente." }), { status: 400 });
     }
+
+    const calculo = await calcularTotalServidor(items, env);
+    if (!calculo.ok) {
+      return new Response(JSON.stringify({ error: calculo.erro || "Carrinho inválido." }), { status: 400 });
+    }
+    if (Math.abs(calculo.total - Number(amountCliente)) > 0.01) {
+      console.error("Valor divergente no checkout:", { cliente: amountCliente, servidor: calculo.total });
+      return new Response(JSON.stringify({ error: "O valor do carrinho mudou. Atualize a página e tente novamente." }), { status: 409 });
+    }
+    const amount = calculo.total;
 
     const cleanCpf = cpf.replace(/\D/g, "");
     const nameParts = nome.trim().split(" ");
@@ -546,13 +627,13 @@ async function handleCriarPagamento(request: Request, env: Env): Promise<Respons
     }
 
     const itensParaInserir = [
-      ...items.map((item) => ({
+      ...items.map((item, idx) => ({
         pedido_id: pedido.id,
         tipo_produto: item.tipo,
         codigo_produto: item.id,
         nome_produto: item.nome,
         imagem_url: item.imagem_url || null,
-        preco_unitario: item.preco,
+        preco_unitario: calculo.precos[idx],
         quantidade: 1
       })),
       ...itensExtras

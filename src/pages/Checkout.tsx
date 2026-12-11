@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, ShieldCheck, Zap, CreditCard, Mail, User, FileText, Lock, Loader2, Copy, Check } from "lucide-react";
 import { SupportButton } from "@/components/common/SupportButton";
-import { getRecipesByIds, getInfoprodutos, getPacks, getBumpInfoprodutos } from "@/utils/sheets";
+import { getRecipesByIds, getBumpInfoprodutos } from "@/utils/sheets";
 import { calculateCart } from "@/utils/pricing";
 import { showSuccess, showError } from "@/utils/toast";
 import { supabase } from "@/lib/supabase";
@@ -90,16 +90,9 @@ export default function Checkout() {
   useEffect(() => {
     const loadCheckoutData = async () => {
       if (checkoutProductId) {
-        const [recipesData, infoprodutosList, packsList] = await Promise.all([
-          getRecipesByIds([checkoutProductId]),
-          getInfoprodutos(),
-          getPacks()
-        ]);
-
-        const foundProduct = 
-          recipesData.find(r => r.id === checkoutProductId) ||
-          infoprodutosList.find(i => i.id === checkoutProductId) ||
-          packsList.find(p => p.id === checkoutProductId);
+        // Compra direta (/checkout/:id) vale só para receitas; packs e cursos entram pelo carrinho, com o preço certo.
+        const recipesData = await getRecipesByIds([checkoutProductId]);
+        const foundProduct = recipesData.find(r => r.id === checkoutProductId);
 
         if (foundProduct) {
           setCart([{
