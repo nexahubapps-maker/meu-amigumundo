@@ -3,7 +3,6 @@ import { useState, useEffect } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { Header } from "@/components/common/Header";
-import { PushOptInCard } from "@/components/features/pwa/PushOptInCard";
 import RecipeCard from "@/components/features/catalog/RecipeCard";
 import { UpsellCard } from "@/components/features/upsell/UpsellCard";
 import { InfoprodutoSalesModal } from "@/components/features/infoprodutos/InfoprodutoSalesModal";
@@ -577,7 +576,6 @@ export default function Index() {
       </Helmet>
 
       <Header cartCount={cart.length} />
-      <PushOptInCard />
 
       <div className="max-w-6xl mx-auto px-4 my-0 flex flex-col items-center">
         <img 
