@@ -47,12 +47,18 @@ const ProdutoCard = ({ produto }: { produto: SheetLojaParceiro }) => {
   return (
     <div className={`bg-white rounded-2xl overflow-hidden flex flex-col shrink-0 w-[168px] sm:w-full transition-transform duration-200 hover:-translate-y-1 ${SOMBRA_3D}`}>
       <div className="aspect-square bg-gray-50">
-        <img
-          src={produto.imagem_url || `https://picsum.photos/seed/${produto.codigo}/300/300`}
-          alt={produto.nome}
-          className="w-full h-full object-cover"
-          loading="lazy"
-        />
+        {produto.imagem_url ? (
+          <img
+            src={produto.imagem_url}
+            alt={produto.nome}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-gray-300">
+            <ShoppingBag size={36} />
+          </div>
+        )}
       </div>
       <div className="p-3 flex flex-col gap-1.5 flex-1">
         <h3 className="text-[11px] font-black text-gray-900 uppercase leading-tight line-clamp-2">

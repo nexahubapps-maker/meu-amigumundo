@@ -33,7 +33,8 @@ import { MeuAmiguMundoView } from "@/components/features/membros/MeuAmiguMundoVi
 import { MeusPedidosView } from "@/components/features/membros/MeusPedidosView";
 import { PremiumSalesView } from "@/components/features/membros/PremiumSalesView";
 import { captureUTMs, appendShareUTM } from "@/lib/tracking/utmify-service";
-import { Share2 } from "lucide-react";
+import { Share2, ShoppingBag } from "lucide-react";
+import { LojaAmiguMundoView } from "@/components/features/membros/LojaAmiguMundoView";
 import { supabase } from "@/lib/supabase";
 import { getReadNotificationIds } from "@/utils/notificacoesLidas";
 import { SOMBRA_3D } from "@/lib/style3d";
@@ -98,6 +99,7 @@ export default function Index() {
   const [isMeuAmiguMundoOpen, setIsMeuAmiguMundoOpen] = useState(false);
   const [isPremiumSalesOpen, setIsPremiumSalesOpen] = useState(false);
   const [isPremiumEmBreveOpen, setIsPremiumEmBreveOpen] = useState(false);
+  const [isLojaOpen, setIsLojaOpen] = useState(false);
   const [isMeusPedidosOpen, setIsMeusPedidosOpen] = useState(false);
   const [catalogTab, setCatalogTab] = useState<AbaCatalogo>(() => {
     try {
@@ -335,7 +337,7 @@ export default function Index() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const isModalOpen = !!showRecipe || !!activeUpsell || isFavoritesOpen || !!zoomImage || !!categoria_slug || !!targetId || !!termo || isMeuAmiguMundoOpen || isMeusPedidosOpen || isPremiumSalesOpen;
+    const isModalOpen = !!showRecipe || !!activeUpsell || isFavoritesOpen || !!zoomImage || !!categoria_slug || !!targetId || !!termo || isMeuAmiguMundoOpen || isMeusPedidosOpen || isPremiumSalesOpen || isLojaOpen;
     if (isModalOpen) {
       document.body.style.overflow = "hidden";
     } else {
@@ -344,7 +346,7 @@ export default function Index() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [showRecipe, activeUpsell, isFavoritesOpen, zoomImage, categoria_slug, targetId, termo, isMeuAmiguMundoOpen, isMeusPedidosOpen, isPremiumSalesOpen]);
+  }, [showRecipe, activeUpsell, isFavoritesOpen, zoomImage, categoria_slug, targetId, termo, isMeuAmiguMundoOpen, isMeusPedidosOpen, isPremiumSalesOpen, isLojaOpen]);
 
   useEffect(() => {
     const savedCart = localStorage.getItem("amigumundo-cart");
@@ -630,6 +632,16 @@ export default function Index() {
 
         <RecipeSearchBar />
 
+        <div className="max-w-6xl mx-auto px-2 sm:px-4 mt-3">
+          <button
+            onClick={() => setIsLojaOpen(true)}
+            className={`w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-wide text-white bg-[#5D0599] active:scale-95 transition-transform hover:-translate-y-0.5 duration-200 ${SOMBRA_3D}`}
+          >
+            <ShoppingBag size={16} />
+            Loja AmiguMundo
+          </button>
+        </div>
+
         <div id="secao-categorias" className="max-w-6xl mx-auto px-2 sm:px-4 mt-3">
           <div className="bg-white rounded-3xl p-2 sm:p-3 shadow-lg border border-gray-100/80 flex flex-col gap-2">
             <div className="flex items-stretch gap-2">
@@ -888,6 +900,8 @@ export default function Index() {
         total={calculated.total}
         onCheckout={() => navigate("/checkout")}
       />
+
+      {isLojaOpen && <LojaAmiguMundoView onBack={() => setIsLojaOpen(false)} />}
 
       <FooterNavigation
         onOpenMeuAmiguMundo={handlePremiumEmBreve}
