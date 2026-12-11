@@ -571,6 +571,7 @@ async function handleCriarPagamento(request: Request, env: Env): Promise<Respons
     return new Response(
       JSON.stringify({
         pedidoId: pedido.id,
+        token: pedido.token,
         status: mpData.status,
         qrCode: mpData.point_of_interaction?.transaction_data?.qr_code || null,
         qrCodeBase64: mpData.point_of_interaction?.transaction_data?.qr_code_base64 || null
@@ -774,13 +775,13 @@ async function validateMpSignature(
 }
 
 async function enviarEmailBackup(
-  pedido: { id: number; email_comprador: string; nome_comprador: string | null },
+  pedido: { id: number; token?: string; email_comprador: string; nome_comprador: string | null },
   origin: string,
   resendApiKey: string | undefined
 ): Promise<void> {
   if (!resendApiKey) return;
   try {
-    const linkPedido = `${origin}/obrigado/${pedido.id}`;
+    const linkPedido = pedido.token ? `${origin}/obrigado/${pedido.id}?t=${pedido.token}` : `${origin}/obrigado/${pedido.id}`;
 
     await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -891,7 +892,7 @@ async function handleWebhookMercadopago(request: Request, env: Env): Promise<Res
     const novoStatus = paymentData.status;
 
     const pedidoRes = await supabaseRest(
-      `pedidos?mercadopago_transaction_id=eq.${dataId}&select=id,status,email_comprador,nome_comprador`,
+      `pedidos?mercadopago_transaction_id=eq.${dataId}&select=id,token,status,email_comprador,nome_comprador`,
       env.SUPABASE_SERVICE_ROLE_KEY
     );
     const pedidoArr: any = await pedidoRes.json();

@@ -1,5 +1,6 @@
 "use client";
 
+import { getTokenPedido, salvarPedidoNoNavegador } from "@/utils/pedidosToken";
 import { urlCapa, LARGURA_CAPA_MINI } from "@/utils/capas";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -64,30 +65,40 @@ export default function ObrigadoPage() {
     setErrorMessage(null);
 
     try {
-      // 1. Busca os dados do pedido e dos itens no Supabase
-      const [resPedido, resItens] = await Promise.all([
-        supabase.from("pedidos").select("*").eq("id", idPedido).single(),
-        supabase.from("pedido_itens").select("*").eq("pedido_id", idPedido)
-      ]);
+      // 1. Busca o pedido: com o token (link/navegador) por função segura; sem token, só o dono logado (RLS)
+      const token = new URLSearchParams(window.location.search).get("t") || getTokenPedido(idPedido);
+      let pedidoData: Pedido | null = null;
+      let itensData: PedidoItem[] = [];
 
-      if (resPedido.error || !resPedido.data) {
+      if (token && /^\d+$/.test(idPedido)) {
+        const { data, error } = await supabase.rpc("obter_pedido_publico", { p_id: Number(idPedido), p_token: token });
+        if (!error && data && (data as any).pedido) {
+          pedidoData = (data as any).pedido;
+          itensData = (data as any).itens || [];
+        }
+      }
+
+      if (!pedidoData) {
+        const [resPedido, resItens] = await Promise.all([
+          supabase.from("pedidos").select("id, status, valor_total, criado_em").eq("id", idPedido).maybeSingle(),
+          supabase.from("pedido_itens").select("*").eq("pedido_id", idPedido)
+        ]);
+        if (resPedido.data) {
+          pedidoData = resPedido.data as Pedido;
+          itensData = (resItens.data as PedidoItem[]) || [];
+        }
+      }
+
+      if (!pedidoData) {
         setErrorMessage("Pedido não encontrado ou indisponível.");
         setIsLoading(false);
         return;
       }
 
-      setPedido(resPedido.data);
-      try {
-        const idsSalvos: string[] = JSON.parse(localStorage.getItem("amigumundo-meus-pedidos") || "[]");
-        if (!idsSalvos.includes(idPedido)) {
-          idsSalvos.unshift(idPedido);
-          localStorage.setItem("amigumundo-meus-pedidos", JSON.stringify(idsSalvos.slice(0, 50)));
-        }
-      } catch (e) {
-        console.warn("Não foi possível salvar o pedido no navegador:", e);
-      }
+      setPedido(pedidoData);
+      if (token) salvarPedidoNoNavegador(idPedido, token);
 
-      const rawItens: PedidoItem[] = resItens.data || [];
+      const rawItens: PedidoItem[] = itensData;
 
       // 2. Resolve linkAcesso em paralelo para cada item do pedido
       const itensComLinks = await Promise.all(

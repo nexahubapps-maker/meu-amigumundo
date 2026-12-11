@@ -1,5 +1,6 @@
 "use client";
 
+import { lerPedidosDoNavegador, caminhoPedido } from "@/utils/pedidosToken";
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Loader2, Receipt } from "lucide-react";
@@ -21,26 +22,25 @@ export const MeusPedidosView = ({ onBack }: MeusPedidosViewProps) => {
     const fetchPedidos = async () => {
       setIsLoadingPedidos(true);
       try {
+        // Pedidos da conta (se logada) + pedidos feitos neste navegador (com token)
+        const lista: any[] = [];
         if (user) {
           const { data } = await supabase
             .from("pedidos")
             .select("id, criado_em, valor_total, status")
             .eq("usuario_id", user.id)
             .order("criado_em", { ascending: false });
-          setPedidosList(data || []);
-        } else {
-          const idsSalvos: string[] = JSON.parse(localStorage.getItem("amigumundo-meus-pedidos") || "[]");
-          if (idsSalvos.length === 0) {
-            setPedidosList([]);
-          } else {
-            const { data } = await supabase
-              .from("pedidos")
-              .select("id, criado_em, valor_total, status")
-              .in("id", idsSalvos)
-              .order("criado_em", { ascending: false });
-            setPedidosList(data || []);
+          lista.push(...(data || []));
+        }
+        const pares = lerPedidosDoNavegador();
+        if (pares.length > 0) {
+          const { data } = await supabase.rpc("listar_pedidos_publico", { p_pares: pares });
+          for (const p of (data as any[]) || []) {
+            if (!lista.some((x) => String(x.id) === String(p.id))) lista.push(p);
           }
         }
+        lista.sort((x, y) => new Date(y.criado_em).getTime() - new Date(x.criado_em).getTime());
+        setPedidosList(lista);
       } catch (e) {
         console.error("Erro ao carregar pedidos:", e);
       } finally {
@@ -90,7 +90,7 @@ export const MeusPedidosView = ({ onBack }: MeusPedidosViewProps) => {
               return (
                 <button
                   key={pedido.id}
-                  onClick={() => navigate(`/obrigado/${pedido.id}`)}
+                  onClick={() => navigate(caminhoPedido(pedido.id, pedido.token))}
                   className="w-full bg-white rounded-2xl p-3.5 border border-gray-100 shadow-sm flex items-center justify-between gap-3 hover:shadow-md active:scale-[0.99] transition-all text-left"
                 >
                   <div className="flex items-center gap-3">

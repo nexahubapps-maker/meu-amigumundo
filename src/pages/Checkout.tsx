@@ -1,5 +1,6 @@
 "use client";
 
+import { salvarPedidoNoNavegador, caminhoPedido } from "@/utils/pedidosToken";
 import { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, ShieldCheck, Zap, CreditCard, Mail, User, FileText, Lock, Loader2, Copy, Check } from "lucide-react";
@@ -30,7 +31,7 @@ export default function Checkout() {
   const [cardCvv, setCardCvv] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const [pixData, setPixData] = useState<{ pedidoId: number; qrCode: string; qrCodeBase64: string } | null>(null);
+  const [pixData, setPixData] = useState<{ pedidoId: number; token?: string; qrCode: string; qrCodeBase64: string } | null>(null);
   const [isWaitingPayment, setIsWaitingPayment] = useState(false);
   const [copiedPix, setCopiedPix] = useState(false);
 
@@ -63,19 +64,23 @@ export default function Checkout() {
     if (!isWaitingPayment || !pixData) return;
 
     const interval = setInterval(async () => {
-      const { data } = await supabase
-        .from("pedidos")
-        .select("status")
-        .eq("id", pixData.pedidoId)
-        .single();
+      let status: string | null | undefined;
+      if (pixData.token) {
+        const { data } = await supabase.rpc("status_pedido_publico", { p_id: pixData.pedidoId, p_token: pixData.token });
+        status = data as string | null;
+      } else {
+        const { data } = await supabase.from("pedidos").select("status").eq("id", pixData.pedidoId).maybeSingle();
+        status = data?.status;
+      }
 
-      if (data?.status === "aprovado") {
+      if (status === "aprovado") {
         clearInterval(interval);
         setIsWaitingPayment(false);
         localStorage.removeItem("amigumundo-pix-pendente");
         if (!checkoutProductId) localStorage.removeItem("amigumundo-cart");
         localStorage.removeItem("amigumundo-favorites");
-        navigate(`/obrigado/${pixData.pedidoId}`);
+        if (pixData.token) salvarPedidoNoNavegador(pixData.pedidoId, pixData.token);
+        navigate(caminhoPedido(pixData.pedidoId, pixData.token));
       }
     }, 5000);
 
@@ -291,14 +296,15 @@ export default function Checkout() {
       if (paymentMethod === "card") {
         if (!checkoutProductId) localStorage.removeItem("amigumundo-cart");
         localStorage.removeItem("amigumundo-favorites");
-        navigate(`/obrigado/${data.pedidoId}`);
+        if (data.token) salvarPedidoNoNavegador(data.pedidoId, data.token);
+        navigate(caminhoPedido(data.pedidoId, data.token));
         return;
       }
 
-      setPixData({ pedidoId: data.pedidoId, qrCode: data.qrCode, qrCodeBase64: data.qrCodeBase64 });
+      setPixData({ pedidoId: data.pedidoId, token: data.token, qrCode: data.qrCode, qrCodeBase64: data.qrCodeBase64 });
       setIsWaitingPayment(true);
       localStorage.setItem("amigumundo-pix-pendente", JSON.stringify({ 
-        pedidoId: data.pedidoId, qrCode: data.qrCode, qrCodeBase64: data.qrCodeBase64 
+        pedidoId: data.pedidoId, token: data.token, qrCode: data.qrCode, qrCodeBase64: data.qrCodeBase64 
       }));
     } catch (e) {
       console.error("Payment submission error:", e);
