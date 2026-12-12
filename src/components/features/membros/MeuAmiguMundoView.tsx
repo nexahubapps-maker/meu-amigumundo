@@ -1,5 +1,6 @@
 "use client";
 
+import { fimDoAcesso, formatarDataFim } from "@/utils/acessoPremium";
 import { urlCapa, idArquivoDaCapa, idArquivoDoLink, LARGURA_CAPA_CARD, LARGURA_CAPA_GRANDE, LARGURA_CAPA_MINI } from "@/utils/capas";
 import { showError } from "@/utils/toast";
 import { AllRecipesSection } from "@/components/features/catalog/AllRecipesSection";
@@ -27,6 +28,7 @@ interface MeuAmiguMundoViewProps {
   onBack: () => void;
   onAddToCart: (items: any[]) => void;
   esconderBotaoVoltar?: boolean;
+  onRenovar?: () => void;
 }
 
 type TabType = "Catálogo" | "Favoritos" | "Ferramentas";
@@ -44,10 +46,11 @@ const FERRAMENTAS = [
   { id: "cores", nome: "Combinador de Cores", descricao: "Paletas harmônicas pro seu amigurumi", icone: Palette, disponivel: true },
 ];
 
-export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProps) => {
+export const MeuAmiguMundoView = ({ onBack, onAddToCart, onRenovar }: MeuAmiguMundoViewProps) => {
   const { user, signOut } = useAuth();
 
   const [profile, setProfile] = useState<Perfil | null>(null);
+  const fimAcesso = fimDoAcesso(profile);
   const [activeTab, setActiveTab] = useState<TabType>("Catálogo");
 
   const [categoriesList, setCategoriesList] = useState<any[]>([]);
@@ -233,6 +236,23 @@ export const MeuAmiguMundoView = ({ onBack, onAddToCart }: MeuAmiguMundoViewProp
 
   return (
     <div className="fixed inset-0 z-[90] bg-[#F5F5F7] overflow-y-auto animate-in slide-in-from-bottom duration-300 flex flex-col">
+      {fimAcesso && (
+        <div className="sm:max-w-6xl sm:mx-auto w-full px-3 sm:px-0 pt-3">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 flex items-center justify-between gap-3">
+            <p className="text-[11px] sm:text-xs font-bold text-amber-900 leading-snug">
+              Sua assinatura não será renovada. Seu acesso ao Premium vai até <strong>{formatarDataFim(fimAcesso)}</strong>.
+            </p>
+            {onRenovar && (
+              <button
+                onClick={onRenovar}
+                className="shrink-0 px-3 py-2 rounded-xl bg-[#5D0599] text-white text-[10px] font-black uppercase tracking-wide active:scale-95 transition-transform"
+              >
+                Renovar
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="sm:max-w-6xl sm:mx-auto sm:mt-6">
         <ArtesaProfileHeader
           nome={displayName}

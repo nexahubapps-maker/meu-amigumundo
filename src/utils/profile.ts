@@ -7,6 +7,7 @@ export interface Perfil {
   telefone: string | null;
   foto_url: string | null;
   assinatura_status: string | null;
+  assinatura_ate: string | null;
   bio: string | null;
   cidade: string | null;
   tag_especialidade: string | null;
@@ -16,7 +17,7 @@ export interface Perfil {
 export async function getProfile(userId: string): Promise<Perfil | null> {
   const { data, error } = await supabase
     .from("perfis")
-    .select("id, nome, email, telefone, foto_url, assinatura_status, bio, cidade, tag_especialidade, nome_atelie")
+    .select("id, nome, email, telefone, foto_url, assinatura_status, assinatura_ate, bio, cidade, tag_especialidade, nome_atelie")
     .eq("id", userId)
     .single();
 

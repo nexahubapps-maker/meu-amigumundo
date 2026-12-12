@@ -7,6 +7,7 @@ import { getProfile, type Perfil } from "@/utils/profile";
 import { CompleteProfileModal } from "@/components/CompleteProfileModal";
 import { MeuAmiguMundoView } from "@/components/features/membros/MeuAmiguMundoView";
 import { PremiumSalesView } from "@/components/features/membros/PremiumSalesView";
+import { temAcessoPremium } from "@/utils/acessoPremium";
 
 const PremiumPage = () => {
   const { user, loading: authLoading } = useAuth();
@@ -15,6 +16,7 @@ const PremiumPage = () => {
   const [profile, setProfile] = useState<Perfil | null>(null);
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
   const [isCompleteProfileOpen, setIsCompleteProfileOpen] = useState(false);
+  const [renovando, setRenovando] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -26,7 +28,7 @@ const PremiumPage = () => {
       const p = await getProfile(user.id);
       setProfile(p);
       setIsLoadingProfile(false);
-      if (p?.assinatura_status === "ativo" && !p?.telefone) {
+      if (temAcessoPremium(p) && !p?.telefone) {
         setIsCompleteProfileOpen(true);
       }
     };
@@ -40,8 +42,12 @@ const PremiumPage = () => {
     return null;
   }
 
-  if (!user || profile?.assinatura_status !== "ativo") {
+  if (!user || !temAcessoPremium(profile)) {
     return <PremiumSalesView onBack={() => navigate(-1)} />;
+  }
+
+  if (renovando) {
+    return <PremiumSalesView onBack={() => setRenovando(false)} />;
   }
 
   if (!profile?.telefone) {
@@ -69,7 +75,7 @@ const PremiumPage = () => {
     );
   }
 
-  return <MeuAmiguMundoView onBack={() => navigate("/")} onAddToCart={() => {}} esconderBotaoVoltar={true} />;
+  return <MeuAmiguMundoView onBack={() => navigate("/")} onAddToCart={() => {}} esconderBotaoVoltar={true} onRenovar={() => setRenovando(true)} />;
 };
 
 export default PremiumPage;

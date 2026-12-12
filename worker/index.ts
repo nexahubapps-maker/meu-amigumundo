@@ -887,6 +887,33 @@ async function enviarEmailBackup(
   }
 }
 
+function somarPeriodo(base: Date, frequencia: number, tipo: string): Date {
+  const d = new Date(base.getTime());
+  if (tipo === "days") d.setDate(d.getDate() + frequencia);
+  else d.setMonth(d.getMonth() + frequencia);
+  return d;
+}
+
+// Até quando a assinatura está paga. O Mercado Pago não garante manter next_payment_date depois do cancelamento,
+// então usamos todos os sinais disponíveis e ficamos com a data mais tardia: próximo débito, última cobrança + 1 período
+// e a data já guardada de eventos anteriores.
+function calcularAcessoAte(preapproval: any, anterior: string | null): Date | null {
+  const candidatos: number[] = [];
+  const adicionar = (v: any) => {
+    const t = v ? new Date(v).getTime() : NaN;
+    if (!isNaN(t)) candidatos.push(t);
+  };
+  adicionar(preapproval?.next_payment_date);
+  const ultima = preapproval?.summarized?.last_charged_date;
+  if (ultima) {
+    const ar = preapproval?.auto_recurring || {};
+    const base = new Date(ultima);
+    if (!isNaN(base.getTime())) adicionar(somarPeriodo(base, Number(ar.frequency) || 1, ar.frequency_type || "months"));
+  }
+  adicionar(anterior);
+  return candidatos.length > 0 ? new Date(Math.max(...candidatos)) : null;
+}
+
 async function handleWebhookPreapproval(dataId: string, env: Env): Promise<Response> {
   const mpResponse = await fetch(`https://api.mercadopago.com/preapproval/${dataId}`, {
     headers: { Authorization: `Bearer ${env.MERCADOPAGO_ACCESS_TOKEN}` }
@@ -900,7 +927,7 @@ async function handleWebhookPreapproval(dataId: string, env: Env): Promise<Respo
   const novoStatus = preapprovalData.status; // authorized | paused | cancelled | pending
 
   const assinaturaRes = await supabaseRest(
-    `assinaturas_premium?mercadopago_preapproval_id=eq.${dataId}&select=id,usuario_id`,
+    `assinaturas_premium?mercadopago_preapproval_id=eq.${dataId}&select=id,usuario_id,acesso_ate`,
     env.SUPABASE_SERVICE_ROLE_KEY
   );
   const assinaturaArr: any = await assinaturaRes.json();
@@ -910,18 +937,56 @@ async function handleWebhookPreapproval(dataId: string, env: Env): Promise<Respo
     return new Response("Assinatura não encontrada", { status: 404 });
   }
 
+  const acessoAte = calcularAcessoAte(preapprovalData, assinatura.acesso_ate || null);
+  console.log("Assinatura (webhook):", JSON.stringify({
+    id: dataId,
+    status: novoStatus,
+    next_payment_date: preapprovalData.next_payment_date ?? null,
+    last_charged_date: preapprovalData?.summarized?.last_charged_date ?? null,
+    acesso_ate: acessoAte ? acessoAte.toISOString() : null
+  }));
+
   await supabaseRest(`assinaturas_premium?id=eq.${assinatura.id}`, env.SUPABASE_SERVICE_ROLE_KEY, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ status: novoStatus, atualizado_em: new Date().toISOString() })
+    body: JSON.stringify({
+      status: novoStatus,
+      acesso_ate: acessoAte ? acessoAte.toISOString() : null,
+      atualizado_em: new Date().toISOString()
+    })
   });
 
   if (assinatura.usuario_id) {
-    const statusPerfil = novoStatus === "authorized" ? "ativo" : novoStatus === "pending" ? "pendente" : "inativo";
+    let statusPerfil: string;
+    let assinaturaAte: string | null = acessoAte ? acessoAte.toISOString() : null;
+
+    if (novoStatus === "authorized") {
+      statusPerfil = "ativo";
+    } else if (novoStatus === "pending") {
+      statusPerfil = "pendente";
+      assinaturaAte = null;
+    } else {
+      // cancelada/pausada: se outra assinatura da mesma conta está ativa, não rebaixa; senão, mantém o acesso até o fim do período pago.
+      const outraRes = await supabaseRest(
+        `assinaturas_premium?usuario_id=eq.${assinatura.usuario_id}&status=eq.authorized&id=neq.${assinatura.id}&select=id`,
+        env.SUPABASE_SERVICE_ROLE_KEY
+      );
+      const outra: any = await outraRes.json();
+      if (Array.isArray(outra) && outra.length > 0) {
+        statusPerfil = "ativo";
+        assinaturaAte = null;
+      } else if (acessoAte && acessoAte.getTime() > Date.now()) {
+        statusPerfil = "encerrando";
+      } else {
+        statusPerfil = "inativo";
+        assinaturaAte = null;
+      }
+    }
+
     await supabaseRest(`perfis?id=eq.${assinatura.usuario_id}`, env.SUPABASE_SERVICE_ROLE_KEY, {
       method: "PATCH",
       headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ assinatura_status: statusPerfil, atualizado_em: new Date().toISOString() })
+      body: JSON.stringify({ assinatura_status: statusPerfil, assinatura_ate: assinaturaAte, atualizado_em: new Date().toISOString() })
     });
   }
 
